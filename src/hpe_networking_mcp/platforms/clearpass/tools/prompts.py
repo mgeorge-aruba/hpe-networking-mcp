@@ -18,20 +18,25 @@ Audit ClearPass certificates across the cluster, flagging anything that expires 
 
 1. Call `clearpass_get_cluster_servers` to enumerate every node — capture each node's name,
    server_uuid, management IP, and role (publisher / subscriber).
-2. Call `clearpass_get_server_certificates` with no arguments to list every server certificate.
-   For each node, call it again with server_uuid=<node uuid> and service_name="RADIUS", then
-   service_name="HTTPS(RSA)" and service_name="HTTPS(ECC)" (skip a service if it returns 404),
-   to get the certificate bound to that service on that node.
-3. For each node/service certificate, record subject, issue_by, expiry_date, and
-   whether it is enabled. Flag:
+2. Call `clearpass_get_server_certificates` with no arguments to list the server certificate
+   for every service (typically RADIUS, HTTPS(RSA), HTTPS(ECC), RadSec, and Database — use the
+   service_name values actually returned, do not assume a fixed list). In a multi-node cluster,
+   call it again per node with server_uuid=<node uuid> and each service_name to get the
+   certificate bound on that node. Responses include the full PEM in `cert_file` — never print
+   PEM blobs; use the parsed fields.
+3. For each node/service certificate, record subject, issued_by, expiry_date (a string such as
+   "Feb 13, 2027 15:59:59 PST"), validity, and whether it is enabled. Flag:
    - Certificates expiring within {days} days (and anything already expired).
    - The same service presenting a DIFFERENT certificate on different nodes (issuer or subject
      mismatch) — supplicants that pin the RADIUS server cert will fail on roam between nodes.
    - RADIUS certificates signed by a CA that is not in the trust list.
 4. Call `clearpass_get_service_certificates` to list the service certificates and capture
    any that expire within {days} days.
-5. Call `clearpass_get_trust_list` to list trusted CAs — flag expired or soon-to-expire CAs,
-   and note which are enabled for EAP vs. other usages.
+5. Call `clearpass_get_trust_list` with limit=100 to list trusted CAs. List entries carry only
+   id, enabled, cert_usage, and the PEM, so for each ENABLED entry get subject and expiry either
+   by parsing the PEM (code mode) or by calling `clearpass_get_trust_list` with details_id=<id>.
+   Flag expired or soon-to-expire CAs, and note which are enabled for EAP / RadSec. Ignore
+   disabled entries unless expired CAs are still marked for a usage.
 6. Call `clearpass_get_revocation_list` to list CRLs — flag any with a stale next-update time.
 7. Call `clearpass_get_certificates` (internal CA / Onboard) with sort="+valid_to" and
    limit=50 to surface the next issued certificates to expire, if Onboard is in use.
@@ -94,8 +99,9 @@ Provide a ClearPass cluster health overview:
 4. Call `clearpass_get_fips_status` — note whether FIPS mode is enabled.
 5. Call `clearpass_get_cluster_params` — capture cluster-wide settings such as the standby
    publisher and auto-backup configuration.
-6. Call `clearpass_get_licenses` — list each license type with used vs. total and expiry;
-   flag anything over 90% used or expiring within 60 days.
+6. Call `clearpass_get_licenses` — the summary lists each license type with licensed vs. used
+   count; flag anything over 90% used. Note that zero usage across every license usually means
+   no authentication traffic is reaching this cluster.
 7. Call `clearpass_get_system_events` with sort="-timestamp" and limit=50 — group recent
    events by level (ERROR > WARN > INFO) and source.
 8. Call `clearpass_get_insight_alerts` — list any configured Insight alerts that are firing.
@@ -179,9 +185,10 @@ Onboard network device "{name}" ({ip_address}, vendor {vendor}) into ClearPass. 
 WRITES to ClearPass — confirm the plan with the operator before the create step, and require
 ENABLE_CLEARPASS_WRITE_TOOLS=true.
 
-1. Call `clearpass_get_network_devices` with filter='{{"ip_address":"{ip_address}"}}' and
-   again with name="{name}" — stop if the IP or name already exists, and show the existing
-   entry instead.
+1. Call `clearpass_get_network_devices` with name="{name}", then list all devices — stop if the
+   name or IP already exists, and show the existing entry instead. Device entries can be subnets
+   (e.g. "10.82.60.0/24"), so also flag any existing entry whose subnet or range already covers
+   {ip_address}: a new single-IP entry would override it for that host.
 2. Call `clearpass_get_network_devices` with limit=10 for a few existing devices of the same
    vendor and use the closest match as a template (vendor_name, coa_capable, coa_port,
    radsec settings, attributes).
@@ -217,7 +224,8 @@ Review ClearPass administrative access and API exposure:
 3. Call `clearpass_get_api_clients` — for each OAuth client, capture grant type
    (client_credentials vs. password), operator profile, access token lifetime, and whether it is
    enabled. Flag clients with Super Administrator profiles, long token lifetimes (>8 hours),
-   or no description of owner/purpose.
+   or no description of owner/purpose. The response includes a `client_secret` hash — never
+   print it.
 4. Call `clearpass_get_operator_profiles` — map which operator profiles the API clients use.
 5. Call `clearpass_get_password_policies` — check minimum length, complexity, and expiry for
    admin and local user passwords.
