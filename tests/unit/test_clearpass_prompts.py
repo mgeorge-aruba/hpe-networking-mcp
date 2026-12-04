@@ -18,6 +18,7 @@ EXPECTED_PROMPTS = {
     "clearpass_auth_failure_triage",
     "clearpass_onboard_network_device",
     "clearpass_admin_security_review",
+    "clearpass_endpoint_db_analysis",
 }
 
 WRITE_PROMPTS = {"clearpass_cert_rollout", "clearpass_onboard_network_device"}
@@ -47,7 +48,7 @@ def _render(fn) -> str:
     return fn(**kwargs)
 
 
-def test_register_attaches_all_seven_prompts():
+def test_register_attaches_all_eight_prompts():
     captured = _capture_register()
     assert set(captured.keys()) == EXPECTED_PROMPTS, sorted(captured.keys())
 
@@ -87,3 +88,16 @@ def test_auth_failure_triage_uses_username_filter():
 def test_auth_failure_triage_uses_nas_filter():
     body = _capture_register()["clearpass_auth_failure_triage"](nas_ip="10.1.1.1")
     assert '{"nasipaddress":"10.1.1.1"}' in body
+
+
+def test_endpoint_db_analysis_flags_disabled_cleanup():
+    body = _capture_register()["clearpass_endpoint_db_analysis"]()
+    for param in (
+        "KnownEndpointsCleanupInterval",
+        "UnknownEndpointsCleanupInterval",
+        "ProfiledUnknownEndpointsCleanupInterval",
+        "ProfiledKnownEndpointsCleanupOption",
+    ):
+        assert param in body
+    assert "DISABLED" in body
+    assert "calculate_count=true" in body

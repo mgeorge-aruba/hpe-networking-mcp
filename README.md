@@ -78,7 +78,7 @@ Managing HPE networking infrastructure with AI assistants today means juggling m
 | **Staged Writes + Commit Workflow** | — | — | — | — | ✅ | ✅ | — | — | — |
 | **Guided Prompts** | ✅ | ✅ | — | ✅ | — | — | ✅ | — | — |
 | **Dynamic Tool Discovery** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Underlying tools** | **1050 + 2 prompts** | **669 + 12 prompts** | **10** | **142 + 7 prompts** | **19** | **25** | **48 + 9 prompts** | **21** | **1216** |
+| **Underlying tools** | **1050 + 2 prompts** | **669 + 12 prompts** | **10** | **142 + 8 prompts** | **19** | **25** | **48 + 9 prompts** | **21** | **1216** |
 | **Exposed meta-tools (dynamic mode)** | **3** | **3** | **3** | **3** | **3** | **3** | **3** | **3** | **3** |
 | **Cross-Platform** | **3 tools + 3 prompts** | **3 tools + 3 prompts** | — | **1 tool** | — | — | — | — | — |
 
@@ -117,7 +117,7 @@ The AOS8 module includes 9 guided prompts for common Mobility Conductor operator
 
 ### ClearPass Guided Prompts
 
-The ClearPass module includes 7 guided prompts for common ClearPass Policy Manager admin workflows. Five are read-only; the two marked *write* create or change configuration, need `ENABLE_CLEARPASS_WRITE_TOOLS=true`, and confirm with the operator before each write.
+The ClearPass module includes 8 guided prompts for common ClearPass Policy Manager admin workflows. Six are read-only; the two marked *write* create or change configuration, need `ENABLE_CLEARPASS_WRITE_TOOLS=true`, and confirm with the operator before each write.
 
 - **Cert Expiry Audit** (`clearpass_cert_expiry_audit`) — Per-node, per-service server certificate inventory across the cluster, flagging certs expiring within N days, cross-node mismatches, and expiring trust-list CAs.
 - **Cert Rollout** (`clearpass_cert_rollout`, *write*) — Guided cluster-wide renewal of one service's server certificate: compare current certs, check the trust chain, generate CSRs, then verify and enable the new cert node by node.
@@ -125,6 +125,7 @@ The ClearPass module includes 7 guided prompts for common ClearPass Policy Manag
 - **Troubleshoot Endpoint** (`clearpass_troubleshoot_endpoint`) — Endpoint, profiler, sessions, deny list, and insight records for a MAC, then walks the matched service's policy flow to explain the role and enforcement it got.
 - **Auth Failure Triage** (`clearpass_auth_failure_triage`) — For a username or NAS IP: sessions, NAS definition, service match, auth source status, and system events to locate where authentication fails.
 - **Onboard Network Device** (`clearpass_onboard_network_device`, *write*) — Duplicate check, template from a same-vendor device, device-group choice, create, and validate a new RADIUS/TACACS+ client.
+- **Endpoint Database Analysis** (`clearpass_endpoint_db_analysis`) — Total endpoints broken down into Known / Unknown / Disabled and profiled vs. unprofiled, plus the cluster-wide endpoint cleanup intervals, calling out any set to 0 (cleanup disabled).
 - **Admin Security Review** (`clearpass_admin_security_review`) — Admin users, privileges, API clients, operator profiles, password policies, and dormant-account check.
 
 ### Cross-Platform Tools
@@ -207,7 +208,7 @@ docker compose -f docker-compose.yml -f docker-compose.env.yml up -d
 docker compose logs
 ```
 
-Look for lines like `Mist: 1050 underlying tools registered (code mode)`, `ClearPass: 142 underlying tools registered (code mode)`, `Axis: 25 underlying tools registered (code mode)`, `AOS8: 48 underlying tools (code mode)`, `UXI: 21 underlying tools (code mode)`, `EdgeConnect: registered 187 generated tool module(s) (code mode)`, `GreenLake: registered 919 tools across 163 tool module(s) (code mode)`, `Tool mode: code`, and `Uvicorn running on http://0.0.0.0:8000`. Your MCP server is running at `http://localhost:8000/mcp`. In the default code mode (since v3.0.0.0), only `execute` + 5 discovery tools (`tags`, `search`, `get_schema`, `skills_list`, `skills_load`) are exposed at the top level; all 4109 underlying tools are reachable via `await call_tool(name, params)` inside a sandboxed Python `execute()` block. Set `MCP_TOOL_MODE=dynamic` to use the v2.x meta-tool surface instead. Mist registers 2 guided prompts; Central registers 12; AOS8 registers 9; ClearPass registers 7.
+Look for lines like `Mist: 1050 underlying tools registered (code mode)`, `ClearPass: 142 underlying tools registered (code mode)`, `Axis: 25 underlying tools registered (code mode)`, `AOS8: 48 underlying tools (code mode)`, `UXI: 21 underlying tools (code mode)`, `EdgeConnect: registered 187 generated tool module(s) (code mode)`, `GreenLake: registered 919 tools across 163 tool module(s) (code mode)`, `Tool mode: code`, and `Uvicorn running on http://0.0.0.0:8000`. Your MCP server is running at `http://localhost:8000/mcp`. In the default code mode (since v3.0.0.0), only `execute` + 5 discovery tools (`tags`, `search`, `get_schema`, `skills_list`, `skills_load`) are exposed at the top level; all 4109 underlying tools are reachable via `await call_tool(name, params)` inside a sandboxed Python `execute()` block. Set `MCP_TOOL_MODE=dynamic` to use the v2.x meta-tool surface instead. Mist registers 2 guided prompts; Central registers 12; AOS8 registers 9; ClearPass registers 8.
 
 ### Health & readiness probes
 
@@ -776,7 +777,7 @@ hpe-networking-mcp/
 │       ├── mist/                # 1050 Mist tools (spec-driven) + 2 prompts + API client
 │       ├── central/             # 669 Central tools + 12 prompts + API client
 │       ├── greenlake/           # 919 GreenLake tools (spec-generated) + bulk_add + OAuth2 client
-│       ├── clearpass/           # 142 ClearPass tools + 7 prompts + async httpx client
+│       ├── clearpass/           # 142 ClearPass tools + 8 prompts + async httpx client
 │       ├── apstra/              # 19 Apstra tools + async httpx client
 │       ├── axis/                # 25 Axis Atmos Cloud tools + httpx client (JWT bearer)
 │       ├── aos8/                # 48 AOS8 tools + 9 prompts + UIDARUBA session client

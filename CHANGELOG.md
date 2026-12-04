@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- **ClearPass guided prompts.** ClearPass now registers 7 MCP prompts, following the Central / AOS8 pattern (`platforms/clearpass/tools/prompts.py`, registered from `clearpass/__init__.py` in a try/except): `clearpass_cert_expiry_audit`, `clearpass_cert_rollout`, `clearpass_cluster_health`, `clearpass_troubleshoot_endpoint`, `clearpass_auth_failure_triage`, `clearpass_onboard_network_device`, `clearpass_admin_security_review`. The two write workflows (`cert_rollout`, `onboard_network_device`) state the `ENABLE_CLEARPASS_WRITE_TOOLS` requirement and confirm before each write. Adds `test_clearpass_prompts.py`, which also checks that every `clearpass_*` tool a prompt names exists in the ClearPass `TOOLS` map.
+- **ClearPass guided prompts.** ClearPass now registers 8 MCP prompts, following the Central / AOS8 pattern (`platforms/clearpass/tools/prompts.py`, registered from `clearpass/__init__.py` in a try/except): `clearpass_cert_expiry_audit`, `clearpass_cert_rollout`, `clearpass_cluster_health`, `clearpass_troubleshoot_endpoint`, `clearpass_auth_failure_triage`, `clearpass_onboard_network_device`, `clearpass_admin_security_review`, `clearpass_endpoint_db_analysis`. The two write workflows (`cert_rollout`, `onboard_network_device`) state the `ENABLE_CLEARPASS_WRITE_TOOLS` requirement and confirm before each write. Adds `test_clearpass_prompts.py`, which also checks that every `clearpass_*` tool a prompt names exists in the ClearPass `TOOLS` map.
 
 ## [3.7.0.3] - 2026-10-27
 

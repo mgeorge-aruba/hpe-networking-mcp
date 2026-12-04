@@ -17,7 +17,7 @@ def _with_note(body: str) -> str:
 
 
 def register(mcp):
-    """Register all 7 ClearPass guided prompts with the FastMCP instance.
+    """Register all 8 ClearPass guided prompts with the FastMCP instance.
 
     Mirrors the aos8/tools/prompts.py registration pattern. Called once
     from clearpass/__init__.py inside a try/except block.
@@ -243,6 +243,54 @@ ENABLE_CLEARPASS_WRITE_TOOLS=true.
 Summarize: device created (id, name, IP, vendor, groups), validation results, and next actions
 (configure the switch/controller side, then test an authentication and confirm it appears in
 `clearpass_get_sessions`).
+        """)
+
+    @mcp.prompt
+    def clearpass_endpoint_db_analysis() -> str:
+        """Summarize the endpoint database by status/profiling and check endpoint cleanup intervals."""
+        return _with_note("""
+Analyze the ClearPass endpoint database and its cleanup settings:
+
+1. Call `clearpass_get_endpoints` with limit=1 and calculate_count=true — the `count` field is
+   the TOTAL number of endpoints. Use counts, never page through the whole database.
+2. Get the count per status, each with limit=1 and calculate_count=true:
+   - filter='{"status":"Known"}' → Known
+   - filter='{"status":"Unknown"}' → Unknown
+   - filter='{"status":"Disabled"}' → Disabled
+   Known + Unknown + Disabled should equal the total; call out any gap.
+3. Get the profiled split, each with limit=1 and calculate_count=true. An endpoint is profiled
+   when its `profile` field is populated (device category / family / name):
+   - filter='{"$and":[{"status":"Known"},{"profile":{"$exists":true}}]}' → Profiled Known
+   - filter='{"$and":[{"status":"Unknown"},{"profile":{"$exists":true}}]}' → Profiled Unknown
+   Then derive Unprofiled Known = Known - Profiled Known, and Unprofiled Unknown =
+   Unknown - Profiled Unknown. If ClearPass rejects the filter (422), say the profiled split
+   could not be computed rather than guessing.
+4. Call `clearpass_get_endpoints` with limit=10 and sort="-added_at" to show the newest
+   endpoints (MAC, status, profile category/name, added_at) as a sanity sample.
+5. Call `clearpass_get_cluster_params` and report these endpoint cleanup settings exactly as
+   configured:
+   - KnownEndpointsCleanupInterval (days)
+   - UnknownEndpointsCleanupInterval (days)
+   - ProfiledUnknownEndpointsCleanupInterval (days)
+   - ProfiledKnownEndpointsCleanupOption (TRUE/FALSE — whether profiled Known endpoints are
+     included in Known endpoint cleanup)
+   - StaticIPEndpointsCleanupOption (TRUE/FALSE — whether endpoints with a static IP are
+     included in cleanup)
+   - ExpiredGuestAccountsCleanupInterval (days)
+   For every interval set to 0, call it out explicitly: "Cleanup is DISABLED for <type>
+   endpoints — they are never removed." Recommend configuring an appropriate interval under
+   Administration > Server Manager > Server Configuration > Cluster-Wide Parameters > Cleanup
+   Intervals. Base the suggestion on the counts above (e.g. a large Unknown or Profiled Unknown
+   population with cleanup disabled is the highest priority, since those endpoints usually come
+   from transient or guest devices and keep growing the database).
+
+Summarize:
+- A table: Total, Known, Unknown, Disabled, Profiled Known, Unprofiled Known, Profiled
+  Unknown, Unprofiled Unknown — each with count and % of total.
+- A table of the cleanup settings with their current values, marking each 0 as "Disabled".
+- Findings and recommended next actions (e.g. enable cleanup where it is disabled, review a
+  high Unknown ratio, check profiling coverage when many endpoints are unprofiled).
+This analysis is read-only; do not change cluster parameters.
         """)
 
     @mcp.prompt
