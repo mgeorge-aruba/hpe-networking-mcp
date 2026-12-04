@@ -244,6 +244,14 @@ def register_tools(mcp: FastMCP, config: ServerConfig) -> int:
         except Exception as e:
             logger.warning("ClearPass: failed to load module {} -- {}", category, e)
 
+    try:
+        from hpe_networking_mcp.platforms.clearpass.tools import prompts
+
+        prompts.register(mcp)
+        logger.debug("ClearPass: loaded prompts")
+    except Exception as e:
+        logger.warning("ClearPass: failed to load prompts -- {}", e)
+
     # Meta-tools are always registered (issue #302). In code mode they're
     # reachable via ``await call_tool("clearpass_list_tools", ...)`` from inside
     # ``execute()`` even though they're hidden from the top-level catalog.
