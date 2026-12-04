@@ -249,7 +249,9 @@ Summarize: device created (id, name, IP, vendor, groups), validation results, an
     def clearpass_endpoint_db_analysis() -> str:
         """Summarize the endpoint database by status/profiling and check endpoint cleanup intervals."""
         return _with_note("""
-Analyze the ClearPass endpoint database and its cleanup settings:
+Analyze the ClearPass endpoint database and its cleanup settings. A ClearPass error can come
+back as ok=true with a 422 in `status`, or with no data at all — treat both as a failure and
+say so; never report such a result as a count of 0.
 
 1. Call `clearpass_get_endpoints` with limit=1 and calculate_count=true — the `count` field is
    the TOTAL number of endpoints. Use counts, never page through the whole database.
@@ -258,17 +260,22 @@ Analyze the ClearPass endpoint database and its cleanup settings:
    - filter='{"status":"Unknown"}' → Unknown
    - filter='{"status":"Disabled"}' → Disabled
    Known + Unknown + Disabled should equal the total; call out any gap.
-3. Get the profiled split, each with limit=1 and calculate_count=true. An endpoint is profiled
-   when its `profile` field is populated (device category / family / name):
-   - filter='{"$and":[{"status":"Known"},{"profile":{"$exists":true}}]}' → Profiled Known
-   - filter='{"$and":[{"status":"Unknown"},{"profile":{"$exists":true}}]}' → Profiled Unknown
-   Then derive Unprofiled Known = Known - Profiled Known, and Unprofiled Unknown =
-   Unknown - Profiled Unknown. If ClearPass rejects the filter (422), say the profiled split
-   could not be computed rather than guessing.
-4. Call `clearpass_get_endpoints` with limit=10 and sort="-added_at" to show the newest
-   endpoints (MAC, status, profile category/name, added_at) as a sanity sample.
+3. Get the profiled split. ClearPass cannot filter on profile data server-side (a `profile`
+   $exists filter returns an empty response; filters on device_category or
+   profile.device_category are silently ignored). Instead, page through `clearpass_get_endpoints`
+   with profile_details=true, limit=1000, and offset increasing by 1000 until you have `count`
+   records — optionally per status with filter='{"status":"Known"}' / '{"status":"Unknown"}'.
+   An endpoint is profiled when its `profile` object is present with a non-empty
+   `profile.device_category`; unprofiled endpoints have no `profile` key. Derive Profiled Known,
+   Unprofiled Known, Profiled Unknown and Unprofiled Unknown from those records. If the total is
+   above ~20,000, ask the operator before paging everything, or count a sample and label the
+   split as an estimate. Do not use `clearpass_get_endpoint_profiler` to decide whether an
+   endpoint is profiled — it returns 404 for many endpoints profiled by Policy Manager.
+4. Call `clearpass_get_endpoints` with limit=10, sort="-id" and profile_details=true to show
+   the newest endpoints (MAC, status, profile.device_category / profile.device_name, added_at)
+   as a sanity sample. added_at and updated_at cannot be used as sort fields (422).
 5. Call `clearpass_get_cluster_params` and report these endpoint cleanup settings exactly as
-   configured:
+   configured. Values are returned as strings ("0", "TRUE" / "FALSE"); treat "0" as Disabled:
    - KnownEndpointsCleanupInterval (days)
    - UnknownEndpointsCleanupInterval (days)
    - ProfiledUnknownEndpointsCleanupInterval (days)
